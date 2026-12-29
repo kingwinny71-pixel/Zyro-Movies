@@ -1,0 +1,6 @@
+{
+  "name": "ZYRO MOVIES",
+  "description": "A cinematic movie streaming platform with Firebase Authentication, Cloud Firestore catalog management, synced watchlists, watch history, custom video playback, and a secured admin studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

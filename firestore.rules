@@ -1,0 +1,333 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Reusable Hardened Primitives
+    // ------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrapAdmin() {
+      return isVerified() && request.auth.token.email == 'kingwinny71@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidPosterTheme(theme) {
+      return theme is string && theme in ['crimson', 'amber', 'slate', 'emerald', 'indigo', 'noir'];
+    }
+
+    function isValidRating(rating) {
+      return rating is string && rating in ['G', 'PG', 'PG-13', 'R', 'NC-17', 'TV-14', 'TV-MA'];
+    }
+
+    function isValidOptionalUrl(url) {
+      return url is string && url.size() <= 1000 && (
+        url == '' ||
+        url.matches('^https://.*') ||
+        url.matches('^/src/assets/images/.*')
+      );
+    }
+
+    // ------------------------------------------------------------------
+    // Entity Validation Blueprints (synced with firebase-blueprint.json)
+    // ------------------------------------------------------------------
+    function isValidAdminRecord(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedAt']) &&
+        data.uid is string && data.uid == adminUid && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'preferredQuality', 'autoplayTrailers', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'preferredQuality', 'autoplayTrailers', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        isValidOptionalUrl(data.photoURL) &&
+        data.preferredQuality is string && data.preferredQuality in ['auto', '1080p', '720p', '480p'] &&
+        data.autoplayTrailers is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMovie(data, movieId) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'posterUrl', 'backdropUrl', 'posterTheme',
+          'releaseYear', 'genre', 'categories', 'durationMinutes', 'rating',
+          'imdbScore', 'director', 'cast', 'trailerUrl', 'videoUrl',
+          'featured', 'trending', 'popular', 'published', 'createdBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'posterUrl', 'backdropUrl', 'posterTheme',
+          'releaseYear', 'genre', 'categories', 'durationMinutes', 'rating',
+          'imdbScore', 'director', 'cast', 'trailerUrl', 'videoUrl',
+          'subtitleUrl', 'subtitleLabel',
+          'featured', 'trending', 'popular', 'published', 'createdBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == movieId && isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 2000 &&
+        isValidOptionalUrl(data.posterUrl) &&
+        isValidOptionalUrl(data.backdropUrl) &&
+        isValidPosterTheme(data.posterTheme) &&
+        data.releaseYear is int && data.releaseYear >= 1900 && data.releaseYear <= 2035 &&
+        data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 60 &&
+        data.categories is list && data.categories.size() >= 1 && data.categories.size() <= 6 &&
+        data.categories[0] is string && data.categories[0].size() >= 1 && data.categories[0].size() <= 60 &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 600 &&
+        isValidRating(data.rating) &&
+        (data.imdbScore is int || data.imdbScore is float) && data.imdbScore >= 0 && data.imdbScore <= 10 &&
+        data.director is string && data.director.size() <= 120 &&
+        data.cast is string && data.cast.size() <= 400 &&
+        isValidOptionalUrl(data.trailerUrl) &&
+        isValidOptionalUrl(data.videoUrl) &&
+        (!('subtitleUrl' in data) || isValidOptionalUrl(data.subtitleUrl)) &&
+        (!('subtitleLabel' in data) || (data.subtitleLabel is string && data.subtitleLabel.size() <= 40)) &&
+        data.featured is bool &&
+        data.trending is bool &&
+        data.popular is bool &&
+        data.published is bool &&
+        data.createdBy is string && isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data, categoryId) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'description', 'displayOrder', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'slug', 'description', 'displayOrder', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == categoryId && isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 60 && data.slug.matches('^[a-z0-9\\-]+$') &&
+        data.description is string && data.description.size() <= 300 &&
+        data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWatchlistItem(data) {
+      return data.keys().hasAll([
+          'userId', 'movieId', 'movieTitle', 'posterUrl', 'posterTheme',
+          'genre', 'releaseYear', 'durationMinutes', 'rating', 'addedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'movieId', 'movieTitle', 'posterUrl', 'posterTheme',
+          'genre', 'releaseYear', 'durationMinutes', 'rating', 'addedAt'
+        ]) &&
+        data.userId is string && isValidId(data.userId) && data.userId == request.auth.uid &&
+        data.movieId is string && isValidId(data.movieId) &&
+        data.movieTitle is string && data.movieTitle.size() >= 1 && data.movieTitle.size() <= 120 &&
+        isValidOptionalUrl(data.posterUrl) &&
+        isValidPosterTheme(data.posterTheme) &&
+        data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 60 &&
+        data.releaseYear is int && data.releaseYear >= 1900 && data.releaseYear <= 2035 &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 600 &&
+        isValidRating(data.rating) &&
+        data.addedAt is timestamp;
+    }
+
+    function isValidWatchHistoryItem(data) {
+      return data.keys().hasAll([
+          'userId', 'movieId', 'movieTitle', 'posterUrl', 'backdropUrl',
+          'posterTheme', 'genre', 'durationMinutes', 'progressSeconds',
+          'totalSeconds', 'completed', 'lastWatchedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'movieId', 'movieTitle', 'posterUrl', 'backdropUrl',
+          'posterTheme', 'genre', 'durationMinutes', 'progressSeconds',
+          'totalSeconds', 'completed', 'lastWatchedAt'
+        ]) &&
+        data.userId is string && isValidId(data.userId) && data.userId == request.auth.uid &&
+        data.movieId is string && isValidId(data.movieId) &&
+        data.movieTitle is string && data.movieTitle.size() >= 1 && data.movieTitle.size() <= 120 &&
+        isValidOptionalUrl(data.posterUrl) &&
+        isValidOptionalUrl(data.backdropUrl) &&
+        isValidPosterTheme(data.posterTheme) &&
+        data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 60 &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 600 &&
+        (data.progressSeconds is int || data.progressSeconds is float) && data.progressSeconds >= 0 && data.progressSeconds <= 86400 &&
+        (data.totalSeconds is int || data.totalSeconds is float) && data.totalSeconds >= 0 && data.totalSeconds <= 86400 &&
+        data.completed is bool &&
+        data.lastWatchedAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // /admins/{adminUid} — Trusted RBAC Allowlist
+    // ------------------------------------------------------------------
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminUid) &&
+        isValidAdminRecord(incoming(), adminUid) &&
+        incoming().grantedAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    // ------------------------------------------------------------------
+    // /users/{userId} — Private User Profile (PII Isolated)
+    // ------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'preferredQuality', 'autoplayTrailers', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // ------------------------------------------------------------------
+    // /movies/{movieId} — Streaming Catalog
+    // ------------------------------------------------------------------
+    match /movies/{movieId} {
+      allow get: if isValidId(movieId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+
+      allow create: if isAdmin() && isValidId(movieId) &&
+        isValidMovie(incoming(), movieId) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() && isValidId(movieId) &&
+        isValidMovie(incoming(), movieId) &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'posterUrl', 'backdropUrl', 'posterTheme',
+          'releaseYear', 'genre', 'categories', 'durationMinutes', 'rating',
+          'imdbScore', 'director', 'cast', 'trailerUrl', 'videoUrl',
+          'subtitleUrl', 'subtitleLabel',
+          'featured', 'trending', 'popular', 'published', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(movieId);
+    }
+
+    // ------------------------------------------------------------------
+    // /categories/{categoryId} — Catalog Genres
+    // ------------------------------------------------------------------
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+
+      allow create: if isAdmin() && isValidId(categoryId) &&
+        isValidCategory(incoming(), categoryId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() && isValidId(categoryId) &&
+        isValidCategory(incoming(), categoryId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'slug', 'description', 'displayOrder', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    // ------------------------------------------------------------------
+    // /watchlists/{entryId} — User Synced My List ({userId}_{movieId})
+    // ------------------------------------------------------------------
+    match /watchlists/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() && isValidId(entryId) &&
+        isValidWatchlistItem(incoming()) &&
+        entryId == incoming().userId + '_' + incoming().movieId &&
+        incoming().addedAt == request.time &&
+        exists(/databases/$(database)/documents/movies/$(incoming().movieId));
+
+      allow update: if false;
+
+      allow delete: if isValidId(entryId) && isVerified() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // ------------------------------------------------------------------
+    // /watchHistory/{entryId} — User Playback Progress ({userId}_{movieId})
+    // ------------------------------------------------------------------
+    match /watchHistory/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() && isValidId(entryId) &&
+        isValidWatchHistoryItem(incoming()) &&
+        entryId == incoming().userId + '_' + incoming().movieId &&
+        incoming().lastWatchedAt == request.time &&
+        exists(/databases/$(database)/documents/movies/$(incoming().movieId));
+
+      allow update: if isVerified() && isValidId(entryId) &&
+        isValidWatchHistoryItem(incoming()) &&
+        entryId == incoming().userId + '_' + incoming().movieId &&
+        incoming().userId == existing().userId &&
+        incoming().movieId == existing().movieId &&
+        incoming().lastWatchedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'movieTitle', 'posterUrl', 'backdropUrl', 'posterTheme',
+          'genre', 'durationMinutes', 'progressSeconds', 'totalSeconds',
+          'completed', 'lastWatchedAt'
+        ]);
+
+      allow delete: if isValidId(entryId) && isVerified() && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}

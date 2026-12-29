@@ -1,0 +1,391 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "Admin Record",
+      "description": "Trusted allowlist record granting administrator privileges to a Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private user account profile and playback preferences isolated per user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "preferredQuality": {
+          "type": "string",
+          "enum": ["auto", "1080p", "720p", "480p"]
+        },
+        "autoplayTrailers": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "preferredQuality", "autoplayTrailers", "createdAt", "updatedAt"]
+    },
+    "Movie": {
+      "title": "Movie",
+      "description": "Catalog movie document with authorized stream metadata, imagery, and publication state.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "posterUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "backdropUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "posterTheme": {
+          "type": "string",
+          "enum": ["crimson", "amber", "slate", "emerald", "indigo", "noir"]
+        },
+        "releaseYear": {
+          "type": "integer"
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "categories": {
+          "type": "array",
+          "description": "Bounded list of up to 6 category slugs"
+        },
+        "durationMinutes": {
+          "type": "integer"
+        },
+        "rating": {
+          "type": "string",
+          "enum": ["G", "PG", "PG-13", "R", "NC-17", "TV-14", "TV-MA"]
+        },
+        "imdbScore": {
+          "type": "number"
+        },
+        "director": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "cast": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "trailerUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "subtitleUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "subtitleLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "trending": {
+          "type": "boolean"
+        },
+        "popular": {
+          "type": "boolean"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "posterUrl",
+        "backdropUrl",
+        "posterTheme",
+        "releaseYear",
+        "genre",
+        "categories",
+        "durationMinutes",
+        "rating",
+        "imdbScore",
+        "director",
+        "cast",
+        "trailerUrl",
+        "videoUrl",
+        "featured",
+        "trending",
+        "popular",
+        "published",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Movie genre/category definition managed by administrators.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "displayOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "slug", "description", "displayOrder", "createdAt", "updatedAt"]
+    },
+    "WatchlistItem": {
+      "title": "Watchlist Item",
+      "description": "A user's saved movie entry synchronized across devices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "movieId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "movieTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "posterUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "posterTheme": {
+          "type": "string",
+          "enum": ["crimson", "amber", "slate", "emerald", "indigo", "noir"]
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "releaseYear": {
+          "type": "integer"
+        },
+        "durationMinutes": {
+          "type": "integer"
+        },
+        "rating": {
+          "type": "string",
+          "enum": ["G", "PG", "PG-13", "R", "NC-17", "TV-14", "TV-MA"]
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "movieId", "movieTitle", "posterUrl", "posterTheme", "genre", "releaseYear", "durationMinutes", "rating", "addedAt"]
+    },
+    "WatchHistoryItem": {
+      "title": "Watch History Item",
+      "description": "A user's playback progress record for resuming movies.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "movieId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "movieTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "posterUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "backdropUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "posterTheme": {
+          "type": "string",
+          "enum": ["crimson", "amber", "slate", "emerald", "indigo", "noir"]
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "durationMinutes": {
+          "type": "integer"
+        },
+        "progressSeconds": {
+          "type": "number"
+        },
+        "totalSeconds": {
+          "type": "number"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "lastWatchedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "movieId",
+        "movieTitle",
+        "posterUrl",
+        "backdropUrl",
+        "posterTheme",
+        "genre",
+        "durationMinutes",
+        "progressSeconds",
+        "totalSeconds",
+        "completed",
+        "lastWatchedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "AdminRecord" },
+      "description": "Trusted administrator allowlist documents."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Private user account profiles and playback settings."
+    },
+    "/movies/{movieId}": {
+      "schema": { "$ref": "Movie" },
+      "description": "Movie catalog with publication controls."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "Category" },
+      "description": "Movie genres and category metadata."
+    },
+    "/watchlists/{entryId}": {
+      "schema": { "$ref": "WatchlistItem" },
+      "description": "Per-user saved movies keyed by {userId}_{movieId}."
+    },
+    "/watchHistory/{entryId}": {
+      "schema": { "$ref": "WatchHistoryItem" },
+      "description": "Per-user playback progress records keyed by {userId}_{movieId}."
+    }
+  }
+}
